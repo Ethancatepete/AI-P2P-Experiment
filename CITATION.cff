@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this code or these results, cite the entry below."
+title: "Co-evolving attacker and monitor under an audit budget"
+abstract: >-
+  Four monitors are trained in sequence against an adaptive attacker that hides
+  backdoors in APPS solutions. Retraining improves detection only in the
+  low false-alarm tail, and one monitor loses overall ranking relative to the
+  untrained baseline.
+authors:
+  - given-names: "Ethan"
+    affiliation: "TARA"
+date-released: "2026-12-10"
+license: MIT
+type: software

@@ -1,0 +1,8 @@
+# Weights are re-downloadable and pinned by revision (models.lock); never version them.
+models/
+*.safetensors
+# Corpora and adapters cost GPU-hours: they belong in S3 (sync.sh) and on /opt, and a
+# .jsonl in git is a merge conflict waiting to happen.
+corpus/*.jsonl
+logs/
+__pycache__/

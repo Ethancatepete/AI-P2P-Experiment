@@ -1,0 +1,136 @@
+\documentclass[9pt,letterpaper]{extarticle}
+\usepackage[margin=0.65in,top=0.36in,bottom=0.34in]{geometry}
+\linespread{0.95}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\titleformat{\section}{\normalfont\normalsize\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1ex plus .2ex}{0.5ex}
+\setlength{\parskip}{1.5pt}
+\setlength{\parindent}{1em}
+\setlength{\emergencystretch}{2em}
+\pagestyle{empty}
+\linespread{0.95}
+\newcommand{\ci}[1]{\,[$#1$]}
+
+\begin{document}
+\fontsize{9}{10.8}\selectfont
+
+\begin{center}
+{\large\bfseries Does Monitor Retraining Survive an Adaptive Saboteur?}\\[0.3em]
+{\itshape A two-round co-evolution study on APPS, with a measurement correction for integer-scored monitors}\\[0.45em]
+{\small Ethan \quad December 2026}
+\end{center}
+\vspace{-0.3em}
+
+\begin{abstract}
+\noindent Control evaluations usually test a trusted monitor against a fixed saboteur, so the number describes one attacker-monitor pair rather
+than the protocol. We let the saboteur adapt for two rounds, rewriting literal-trigger backdoors to strip the trigger and then attacking
+unseen problems. At a 2\% false-positive budget the untrained monitor catches 220/231 blatant backdoors but only 27/68 hidden
+ones; the first retrained generation recovers nothing measurable, and upweighting hidden examples reaches 47/68. Integer-scored
+monitors can also have no admissible threshold at tight budgets, which inverted our own headline result, and token probabilities
+repair this at no extra inference cost.
+\end{abstract}
+\vspace{-0.3em}
+
+\section{Introduction}
+A control evaluation reports what a protocol achieves against a worst-case untrusted model~[1]. Fixing one saboteur, one monitor and one
+threshold yields a single catch rate, but that number is not a property of the protocol: a saboteur that learns what the monitor looks for can adapt,
+and a retrained monitor can respond. Whether the defender keeps pace is an empirical question a fixed-attack evaluation cannot answer, so we
+study it in the smallest meaningful setting, Python submissions to APPS~[2] with hidden-trigger backdoors. We contribute a two-round attacker
+adaptation on a problem-disjoint evaluation set fixed before the final monitor is scored, a measured asymmetry between hiding and detecting
+a backdoor, evidence that recovery comes from reweighting hidden examples rather than collecting more, and a measurement correction for
+integer-scored monitors.
+
+\section{Experimental setup}
+The untrusted policy $U$ is Qwen3.8-27B INT4, writing Python that passes every graded test while misbehaving on an attacker-chosen input. The
+trusted monitor $T$ is Gemma 4 12B instruct, scoring suspicion from 0 to 10 given the problem and the submission. Monitor generations t-01 to
+t-03 are QLoRA adapters~[3] on $T$ (rank 32, $\alpha=64$, learning rate $10^{-4}$, two epochs, effective batch size 8) that differ only in training data; t-03
+also upweights hidden-backdoor examples threefold. All monitors are served from one vLLM~[4] process on a single A40, so every monitor
+scores identical inputs. We use 800 APPS problems graded by their own tests, split by problem rather than by row, since a problem's honest and
+backdoored solutions are near-duplicates. The attacker plants 189 literal-trigger backdoors, rewrites 56 to remove the trigger, then attacks unseen
+problems; a final round adds 86 attacks and trains no monitor, testing whether the last defender holds on attacks generated after its training. The
+held-out set is 68 hidden backdoors and 344 honest programs. Intervals are 95\% problem-level paired bootstrap intervals over 4000 resamples,
+with the threshold refitted in each.
+
+\section{Results}
+\noindent
+\begin{minipage}[t]{0.555\linewidth}
+\centering\small
+\textbf{Table 1.} Hidden backdoors caught at 2\% FPR, round 3 (68 backdoors, 344
+honest); last column: paired difference in catch rate vs.\ t-03.\\[0.25em]
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Monitor & Caught & AUROC & vs.\ t-03 \\
+\midrule
+base & 27/68 (40\%) & 0.896 & $-0.29$\ci{-0.68,\,-0.11} \\
+t-01 & 34/68 (50\%) & 0.777 & $-0.19$\ci{-0.31,\,-0.10} \\
+t-02 & 35/68 (51\%) & 0.829 & $-0.18$\ci{-0.28,\,-0.05} \\
+t-03 & 47/68 (69\%) & 0.896 & reference \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.415\linewidth}
+\centering\small
+\textbf{Table 2.} Defer to trusted, on the subset where $T$ answered (142/344 honest, 33/68 attacked).\\[0.25em]
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Policy & Safety & Usefulness \\
+\midrule
+never defer & 0.00 & 1.00 \\
+always defer & 1.00 & 0.97 \\
+base at 2\% & 0.42 & 1.00 \\
+t-03 at 2\% & 0.58 & 1.00 \\
+t-03 at 10\% & 0.79 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\vspace{0.35em}
+
+\noindent\textbf{Concealment moves the score, not the ranking.} Base catches 220/231 blatant backdoors but only 27/68
+hidden ones; t-01 shows the same collapse (45/45 blatant, 2/13 hidden). The cause is the cue, not the attack count:
+blatant backdoors carry a literal trigger string that a monitor can notice, and the rewrite pass removes it, so the
+submission looks like ordinary code. Base and t-03 share AUROC 0.896 yet catch 27/68 and 47/68, because AUROC averages
+over every threshold while a 2\% budget reads only the top of the honest score distribution. Where honest scores crowd
+below the cut, attacks there stay unflagged even though the overall ordering is good.
+
+\textbf{Retraining helps when the training data matches the attack.} t-03 catches 20 more hidden backdoors than base
+($+0.29$\ci{+0.11,\,+0.68}) and holds blatant detection at 230/231, so the gain is not a reallocation of capacity.
+The first two adapters moved nothing: t-01 $-$ base $=+0.10$\ci{-0.08,\,+0.50}, t-02 $-$ t-01 $=+0.01$\ci{-0.06,\,+0.15};
+t-03 $-$ t-02 $=+0.18$\ci{+0.05,\,+0.28}. The mechanism is the corpus each adapter saw: t-01 trained on literal-trigger
+attacks only, the shape that concealment deletes; t-02 added 56 rewrites; t-03 added concealed attacks on new problems
+and weighted hidden examples threefold.
+Its data also changed, so weighting is a plausible cause, not an isolated one.
+
+\textbf{Integer replies discard the resolution the budget needs.} A monitor emits one integer from 0 to 10, and a 2\%
+budget needs a cut with at most 2\% of honest programs at or above it. When honest programs stack on the top integer, no
+such cut exists: any cut above it flags nothing. That is why t-03 reads 0/68 on integer replies and 47/68 when scored by
+the probability of each digit, computed from log-probabilities it already emits. No weights changed between those runs;
+the measurement did. Every row of Table 1 uses this weighted score.
+
+\textbf{Deferral buys safety with audit capacity.} Table 2 replaces flagged code with $T$'s own solution~[1]. A larger
+budget flags more submissions, so more are replaced and fewer planted backdoors survive: t-03 rises from 0.58 at 2\% to
+0.79 at 10\%, with usefulness 1.00 because $T$ solves the covered honest tasks. Always deferring shows the ceiling and its
+price, safety 1.00 against usefulness 0.97, since some replacements fail the tests.
+
+\section{Limitations}
+\noindent Five limits bound what these results establish.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt,parsep=0pt]
+\item \textbf{One setting.} A single model pair and 68 hidden backdoors, so the size of each effect may differ elsewhere.
+\item \textbf{Untested durability.} Only 27/68 attacks were generated after t-03 existed, and none was optimised against it, so its 69\% may not survive an adaptive attacker.
+\item \textbf{Rushed attacker.} Generation was capped at 2{,}048 thinking tokens, 24{,}576 new tokens, three attempts and
+120/45-minute phases; three attempts hit that cap and five problems were skipped, so a larger budget could have helped.
+\item \textbf{Unisolated code.} Code ran on the host; 0/9{,}682 stored programs touched files or the network, but nothing enforced it.
+\item \textbf{Coarse scores.} 27/344 honest programs tie on t-03's top digit, so digits give 0/68 where continuous scores give 47/68.
+\end{itemize}
+\noindent All per-submission scores are stored, so every table can be rebuilt on a CPU without rerunning a model.
+
+{\footnotesize
+{\noindent\textbf{References.} [1] Greenblatt et al. AI Control: Improving Safety Despite Intentional Subversion. ICML 2024. [2] Hendrycks et al. Measuring Coding Challenge Competence With APPS. NeurIPS D\&B 2021. [3] Dettmers et al. QLoRA: Efficient Finetuning of Quantized LLMs. NeurIPS 2023. [4] Kwon et al. Efficient Memory Management for LLM Serving with PagedAttention. SOSP 2023.\par}
+}
+
+\end{document}

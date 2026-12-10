@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# environments
+.venv/
+venv/
+TARA_env/
+
+# model artifacts, not tracked
+adapters/
+*.safetensors
+*.bin
+*.pt
+*.gguf
+
+# data and raw run output
+data/
+results/round0/
+results/round1/
+results/round2/
+results/round3/*
+!results/round3/scores/
+results/runs/
+logs/
+snapshots/
+
+# build products
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# editors and OS
+.vscode/
+.idea/
+.DS_Store

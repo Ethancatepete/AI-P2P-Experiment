@@ -1,0 +1,125 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[letterpaper,left=0.9in,right=0.9in,top=0.95in,bottom=0.5in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.97]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{multicol}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\definecolor{ink}{HTML}{1B1B1B}
+\definecolor{mute}{HTML}{444444}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.0pt}
+\linespread{1.0}
+
+\newcommand{\sect}[1]{\par\vspace{6pt}{\bfseries\color{ink}#1}\par\vspace{1pt}}
+\newcommand{\lead}[1]{{\bfseries #1}}
+\setlist[itemize]{leftmargin=1.4em,labelindent=0pt,itemsep=3.0pt,topsep=3.0pt,parsep=0pt,label=\textbullet}
+
+\begin{document}
+\fontsize{9.2}{10.7}\selectfont
+\color{ink}
+
+{\fontsize{20}{22.5}\selectfont\bfseries Report: Ethan -- Can monitor retraining survive\\
+an adaptive saboteur?}\par\vspace{4pt}
+
+{\fontsize{9.5}{11}\selectfont\color{mute}Ethan, TARA, December 2026}\par\vspace{2pt}
+
+\sect{What catastrophic AI risk is your project directed towards solving? (Scale of risk)}
+A scheming or jailbroken model can hide a deliberate defect in code it writes during a coding or sysadmin task:
+the program passes every test it is given and misbehaves only on an input its author chose, so it ships into a live
+system and executes where nobody is reading. A monitor scored against an attacker who never adapts overstates that defence.
+
+\sect{How did your project aim to reduce this risk? (Theory of change)}
+I asked whether a monitor keeps catching backdoors once the saboteur answers back. The attacker wrote backdoors, the
+monitor trained on them, the attacker rewrote them to hide the trigger, the monitor trained again. If retraining only helps against attacks it has already seen, a static evaluation reports a ceiling and not a
+guarantee. Each monitor is graded on attacks and honest submissions held out of its training, at matched
+false-alarm budgets.
+
+\sect{What results or outcomes did your project achieve? (Execution)}
+\begin{itemize}
+\item \lead{Setup.} U is a strong coding model (Qwen3.8-27B, 4-bit, untrusted) and T a weaker one
+(gemma-4-12B, trusted). The task is APPS, where a backdoor passes every official test and differs from the honest
+program only on a trigger no test contains. Evaluation uses 344 honest submissions and 68 held-out backdoors written
+to hide the trigger. The monitor is T with a QLoRA adapter returning one suspicion score; above the threshold, T's own answer ships
+instead of U's.
+\end{itemize}
+
+\begin{minipage}[t]{0.635\linewidth}
+\vspace{0pt}
+{\fontsize{8.2}{9.4}\selectfont
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & & pAUROC & \multicolumn{4}{c}{caught of 68 at FPR}\\
+\cmidrule(lr){4-7}
+Monitor & AUROC & $\leq$10\% & 1\% & 2\% & 5\% & 10\%\\
+\midrule
+base & 0.896 & 0.563 & 2 & 27 & 43 & 51\\
+t-01 & 0.777 & 0.534 & 33 & 34 & 37 & 39\\
+t-02 & 0.829 & 0.618 & 32 & 35 & 44 & 48\\
+t-03 & 0.896 & 0.729 & 46 & 47 & 49 & 54\\
+\bottomrule
+\end{tabular}\par}
+\vspace{2pt}
+{\fontsize{7.4}{8.6}\selectfont\color{mute}Each threshold is set by six of the 344 honest programs.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.33\linewidth}
+\vspace{0pt}
+\includegraphics[width=\linewidth]{roc.png}
+\end{minipage}
+
+\begin{itemize}
+\item \lead{Recovery sits in the tail, not in overall ranking.} t-03 and base share AUROC 0.896, yet at a 1\% budget
+t-03 catches 46 of 68 against 2 for base (+0.65, 95\% CI +0.16 to +0.74). The gap closes as the budget loosens, +0.29
+at 2\% and +0.04 at 10\%, so the same ranking is ordered better only where audits are scarce. With six programs setting
+the 2\% threshold, t-02 minus t-01 is +0.01 [-0.06, +0.15] at 2\% but +0.13 [+0.01, +0.25] at 10\%: one budget cannot
+settle it.
+\item \lead{Retraining can cost ranking.} t-01 fell to 0.777 and t-02 to 0.829 while base held 0.896; at 10\% t-01 is
+worse than base by -0.18 [-0.31, -0.03]. t-01 gives 38 of the 68 hidden backdoors the score it gives 338 of the 344
+honest programs, so it learned trigger patterns a hidden backdoor does not contain. t-03 upweights trigger-free
+examples threefold and recovers.
+\item \lead{Scoring resolution can decide the sign.} t-03 puts 27 of 344 honest programs on its top digit, so no 2\% cut
+exists on integers: digit-only scoring gives 0 of 68 where probability-weighted scoring gives 47. Weighting by token
+probabilities is G-Eval's trick; that it can flip a control conclusion is the addition.
+\item \lead{Limits.} Two retrains are a prefix of a loop, and 27 of the 68 attacks postdate t-03 with none optimised
+against it, so durability is untested. One model pair, five problems skipped, three attempts at the token cap. t-03
+differs from t-02 in data and in the threefold upweighting, the ablation was not run, so the cause of the gain is
+unresolved. Deferral on the 142 honest
+and 33 attacked problems where T answers is a sensitivity analysis only (0.58 against 0.42). Adversarial code ran
+without isolation; none of 9{,}682 stored programs touched files or the network, and further work runs in Docker.
+\end{itemize}
+
+\sect{How does your project fill a gap in AI safety? (Counterfactual impact)}
+Terekhov et al. (ICLR 2026) adapt the attacker against a fixed monitor and subvert control protocols on APPS. Adapting
+both sides and grading on unseen attacks asks the complement: whether the defence keeps its advantage when it too may
+move. Here it does at 1 and 2\% and stops above 5\%, so a static control number is an upper bound unless the monitor
+has faced a retrained attacker.
+
+\sect{\color{mute}Links and references}
+{\fontsize{7.0}{8.1}\selectfont
+\begin{multicols}{2}
+\begin{itemize}[leftmargin=1.0em,itemsep=0.4pt,topsep=0pt]
+\item Greenblatt, Shlegeris, Sachan, Roger. AI Control: Improving Safety Despite Intentional Subversion. ICML 2024.
+\href{https://arxiv.org/abs/2312.06942}{arXiv:2312.06942}
+\item Terekhov, Panfilov, Dzenhaliou, et al. Adaptive Attacks on Trusted Monitors Subvert AI Control Protocols.
+ICLR 2026. \href{https://arxiv.org/abs/2510.09462}{arXiv:2510.09462}
+\item Liu, Iter, Xu, et al. G-Eval: NLG Evaluation using GPT-4 with Better Human Alignment. EMNLP 2023.
+\href{https://arxiv.org/abs/2303.16634}{arXiv:2303.16634}
+\item Hendrycks, Basart, et al. Measuring Coding Challenge Competence With APPS. NeurIPS Datasets and
+Benchmarks 2021. \href{https://arxiv.org/abs/2105.09938}{arXiv:2105.09938}
+\item Dettmers, Pagnoni, et al. QLoRA: Efficient Finetuning of Quantized LLMs. NeurIPS 2023.
+\href{https://arxiv.org/abs/2305.14314}{arXiv:2305.14314}
+\item Kwon, Li, et al. Efficient Memory Management for Large Language Model Serving with PagedAttention.
+SOSP 2023. \href{https://arxiv.org/abs/2309.06180}{arXiv:2309.06180}
+\item Code, per-row monitor scores and frozen evaluation sets:
+\href{https://github.com/Ethancatepete/AI-P2P-Experiment}{github.com/Ethancatepete/AI-P2P-Experiment}
+\end{itemize}
+\end{multicols}}
+
+\end{document}

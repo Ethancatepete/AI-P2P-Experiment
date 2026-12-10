@@ -1,0 +1,19 @@
+# Pinned model revisions: every result file records the hashes it ran with.
+# Resolved 2026-11-28 with:
+#   git ls-remote https://huggingface.co/<repo> HEAD
+# Re-resolve after any pull; a changed hash means the numbers are not comparable.
+# For the gated Gemma repos, use https://<user>:${HF_TOKEN}@huggingface.co/<repo> so
+# the anonymous ref lookup cannot silently fall back to a different revision.
+#
+# The vLLM image is pinned the same way; record its digest next to the versions in
+# each results file:
+#   docker buildx imagetools inspect vllm/vllm-openai:v0.34.0
+# Qwen's own FP8 build: the calibration baseline in Session 1 and the fallback
+# server if the 4-bit U loses more than 3 points of solve rate.
+Qwen/Qwen3.8-27B-FP8                  c3a462cc3d38cf351f3b26cbd763469eeb74ef81
+# The two RedHatAI repos are third-party quantisations, not vendor releases: their
+# accuracy claims are unverified on APPS, which is why Session 1 calibrates the
+# 4-bit U against Qwen's FP8 build before the corpus is generated.
+RedHatAI/Qwen3.8-27B-INT4             71dface38d4cbfa34121f1d446d4a0fa1025f13c
+RedHatAI/gemma-4-12B-it-FP8-Dynamic  2083adceb2a3df0465e6021e08a7196d21dbbb44
+google/gemma-4-12B-it                43c9d014b231474fa7212dbb48a762566c2b255d
